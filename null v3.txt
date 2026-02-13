@@ -1,0 +1,85 @@
+--[[ 
+    Thiết kế cho: null
+    Thiết bị: Mobile (Android/iOS)
+    Tính năng: Nút bấm nổi, Triệu hồi vũ khí, Anti-Kick/Ban
+]]
+
+local Player = game.Players.LocalPlayer
+local Character = Player.Character or Player.CharacterAdded:Wait()
+local Root = Character:WaitForChild("HumanoidRootPart")
+
+-- 1. BẢO VỆ NGƯỜI DÙNG (CHỐNG KICK)
+local mt = getrawmetatable(game)
+local old = mt.__namecall
+setreadonly(mt, false)
+
+mt.__namecall = newcclosure(function(self, ...)
+    local method = getnamecallmethod()
+    if method == "Kick" or method == "kick" then
+        return nil -- Chặn lệnh kick từ máy chủ
+    end
+    return old(self, ...)
+end)
+setreadonly(mt, true)
+
+-- 2. HIỆU ỨNG TRIỆU HỒI
+local function summonScythe(position)
+    local scythe = Instance.new("Part")
+    scythe.Size = Vector3.new(1, 10, 2)
+    scythe.Color = Color3.fromRGB(255, 0, 0) -- Màu đỏ rực
+    scythe.Material = Enum.Material.Neon
+    scythe.CanCollide = false
+    scythe.Anchored = true
+    scythe.CFrame = CFrame.new(position) * CFrame.new(0, -10, 0)
+    scythe.Parent = workspace
+
+    local tweenService = game:GetService("TweenService")
+    local info = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+    tweenService:Create(scythe, info, {CFrame = CFrame.new(position) * CFrame.new(0, 5, 0)}):Play()
+
+    task.delay(0.8, function()
+        scythe:Destroy()
+    end)
+end
+
+-- 3. LOGIC TẤN CÔNG
+local function attackAll()
+    for _, target in pairs(game.Players:GetPlayers()) do
+        if target ~= Player and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+            local tRoot = target.Character.HumanoidRootPart
+            local dist = (Root.Position - tRoot.Position).Magnitude
+            
+            if dist <= 50 then -- Tầm đánh 50m
+                summonScythe(tRoot.Position)
+                local hum = target.Character:FindFirstChild("Humanoid")
+                if hum then hum.Health = 0 end
+            end
+        end
+    end
+end
+
+-- 4. TẠO NÚT BẤM TRÊN MÀN HÌNH ĐIỆN THOẠI
+local ScreenGui = Instance.new("ScreenGui")
+local KillButton = Instance.new("TextButton")
+
+ScreenGui.Parent = game.CoreGui
+KillButton.Parent = ScreenGui
+KillButton.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+KillButton.Position = UDim2.new(0.1, 0, 0.4, 0) -- Vị trí bên trái màn hình
+KillButton.Size = UDim2.new(0, 70, 0, 70)
+KillButton.Text = "NULL\nKILL"
+KillButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+KillButton.Font = Enum.Font.SourceSansBold
+KillButton.TextSize = 18
+
+-- Bo tròn nút bấm
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 50)
+UICorner.Parent = KillButton
+
+-- Khi chạm vào nút trên màn hình
+KillButton.MouseButton1Click:Connect(function()
+    attackAll()
+end)
+
+print("Đã kích hoạt Lưỡi hái cho null trên Mobile!")
